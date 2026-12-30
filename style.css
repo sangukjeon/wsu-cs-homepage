@@ -179,10 +179,13 @@ label { display: block; margin-bottom: 8px; color: var(--ink); font-size: 15px; 
 
 /* ---------- 4. 머리글 ---------- */
 .topbar { background: var(--blue); color: #fff; font-size: 14px; }
-.topbar .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 24px; }
+.topbar .wrap { display: flex; justify-content: space-between; align-items: center; gap: 0 24px; min-height: 44px; }
 .topbar p, .topbar nav a { padding: 8px 0; }
 .topbar p a { text-decoration: underline; text-underline-offset: 3px; }
-.topbar nav { display: flex; gap: 24px; }
+.topbar nav { display: flex; gap: 24px; margin-left: auto; }
+.language { display: flex; align-self: center; margin-right: -10px; }
+.language button { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: #D5E2F2; }
+.language button[aria-pressed="true"] { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; }
 
 .header-main { border-bottom: 1px solid var(--line); background: #fff; }
 .header-main .wrap { display: flex; align-items: center; gap: 24px; min-height: 80px; }
@@ -513,6 +516,19 @@ dialog::backdrop { background: rgb(5 14 34 / 50%); -webkit-backdrop-filter: blur
   .toast .icon-button:hover { background: #2A3342; }
 }
 
+/* 영어는 글이 길어서 메뉴와 학과 이름을 조금 줄이고, 분류 칸을 넓혀요. */
+:lang(en) .brand { font-size: 18px; line-height: 1.2; white-space: normal; }
+:lang(en) .brand .logo { margin-right: 2px; }
+:lang(en) .gnb { flex: none; margin-left: auto; font-size: 17px; }
+:lang(en) .header-tools { margin-left: 0; }
+:lang(en) .notice-list .tag { justify-content: center; min-width: 88px; }
+:lang(en) .notice-table .col-category { width: 13%; }
+:lang(en) .awards li { grid-template-columns: 92px minmax(0, 1fr); }
+@media (max-width: 1279.98px) {
+  :lang(en) .brand { font-size: 16px; }
+  :lang(en) .gnb { gap: 20px; font-size: 16px; }
+}
+
 @media (min-width: 1600px) {
   :root { --wide: 1440px; }
 }
@@ -526,11 +542,18 @@ dialog::backdrop { background: rgb(5 14 34 / 50%); -webkit-backdrop-filter: blur
 
 /* 휴대폰: 카드 묶음은 옆으로 넘겨 봐요. */
 @media (max-width: 639.98px) {
+  .topbar { font-size: 13px; }
+  .topbar .wrap { gap: 0 8px; }
+  .topbar p a { display: inline-block; }
   .topbar nav { display: none; }
   .header-main .wrap { gap: 8px; }
   .hero { --shade: 66%; }
   .hero > img { object-position: 78% 50%; }
+  :lang(en) .hero h1 { font-size: 1.75rem; }
   .quick-links a { min-height: 80px; font-size: 14px; }
+  :lang(en) .quick-links { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  :lang(en) .quick-links a { grid-column: span 2; }
+  :lang(en) .quick-links a:nth-child(n + 4) { grid-column: span 3; }
   .chip { padding: 0 14px; }
 
   .swipe { display: flex; gap: 16px; margin-right: calc(var(--gutter) * -1); padding-right: var(--gutter); overflow-x: auto; scrollbar-width: none; }
@@ -562,6 +585,7 @@ dialog::backdrop { background: rgb(5 14 34 / 50%); -webkit-backdrop-filter: blur
 @media (max-width: 359.98px) {
   .header-main .wrap { padding: 0 6px 0 14px; }
   .brand { gap: 8px; font-size: 18px; }
+  :lang(en) .brand { font-size: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

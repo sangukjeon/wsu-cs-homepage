@@ -1,5 +1,5 @@
 // 학과 홈페이지 리디자인 동작 코드. 빌드 없이 브라우저에서 바로 실행돼요.
-// 데이터(NOTICES, COURSES, FIELDS, LEGACY_LINKS)는 data.js에 있어요.
+// 데이터(NOTICES, COURSES, FIELDS, LEGACY_LINKS)는 data.js에, 영어 글(EN)은 en.js에 있어요.
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -26,6 +26,58 @@ const state = {
   course: '', // 선택한 과목의 key
 };
 
+/* ---------- 언어 ---------- */
+
+// 주소의 ?lang=en이 먼저이고, 없으면 지난번에 고른 언어를 써요.
+let lang = 'ko';
+try {
+  lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('lang');
+} catch { /* 저장소를 못 쓰는 환경이면 한국어로 시작해요. */ }
+if (lang !== 'en') lang = 'ko';
+
+// 한국어 원문을 지금 언어로 바꾸고, {이름} 자리에 값을 넣어요.
+const t = (text, values = {}) =>
+  ((lang === 'en' && EN[text]) || text).replace(/{(\w+)}/g, (_, name) => values[name]);
+
+// index.html에 적힌 한국어 글과 속성을 기억해 두고, 언어를 바꿀 때마다 원문에서 다시 옮겨요.
+const HANGUL = /[가-힣]/;
+const staticTexts = [];
+const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+while (walker.nextNode()) {
+  const node = walker.currentNode;
+  if (HANGUL.test(node.data)) staticTexts.push({ source: node.data, set: (text) => { node.data = text; } });
+}
+['aria-label', 'alt', 'placeholder'].forEach((name) => $$(`[${name}]:not([data-lang])`).forEach((el) => {
+  const source = el.getAttribute(name);
+  if (HANGUL.test(source)) staticTexts.push({ source, set: (text) => el.setAttribute(name, text) });
+}));
+
+function applyLanguage() {
+  document.documentElement.lang = lang;
+  staticTexts.forEach(({ source, set }) => set(source.replace(source.trim(), t(source.trim()))));
+  $$('[data-lang]').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.lang === lang));
+  });
+}
+
+$('.language').addEventListener('click', (event) => {
+  const next = event.target.closest('[data-lang]')?.dataset.lang;
+  if (!next || next === lang) return;
+  lang = next;
+  try { localStorage.setItem('lang', lang); } catch { /* 기억하지 못해도 화면은 바뀌어요. */ }
+  const url = new URL(location.href);
+  if (lang === 'en') url.searchParams.set('lang', 'en');
+  else url.searchParams.delete('lang');
+  try { history.replaceState(null, '', url); } catch { /* 파일로 열면 주소를 못 바꿀 수 있어요. */ }
+
+  toast.classList.remove('is-open');
+  applyLanguage();
+  renderHomeNotices();
+  searchNotices(''); // 찾던 낱말은 언어가 달라져서 지워요.
+  renderCurriculum();
+  setTitle();
+});
+
 /* ---------- 화면 이동 ---------- */
 
 const VIEWS = {
@@ -35,6 +87,10 @@ const VIEWS = {
 };
 const HOME_SECTIONS = ['projects', 'career', 'admission'];
 let currentView = null;
+
+const setTitle = () => {
+  document.title = t('{title} | AI·컴퓨터공학과 리디자인', { title: t(VIEWS[currentView].title) });
+};
 
 function showView(isFirst = false) {
   const hash = location.hash.slice(1);
@@ -48,7 +104,7 @@ function showView(isFirst = false) {
     if (link.dataset.menu === VIEWS[view].menu) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  document.title = `${VIEWS[view].title} | AI·컴퓨터공학과 리디자인`;
+  setTitle();
 
   if (section) {
     document.getElementById(section).scrollIntoView();
@@ -76,9 +132,12 @@ $('.skip-link').addEventListener('click', (event) => {
 
 /* ---------- 공지 ---------- */
 
+// 영어 화면에서는 한국어 원문으로도 찾을 수 있어요.
+const matchText = (text, query) =>
+  [text, t(text)].some((title) => normalize(title).includes(normalize(query)));
 const matchNotice = (notice, category, query) =>
   (category === ALL || notice.category === category) &&
-  (!query || normalize(notice.title).includes(normalize(query)));
+  (!query || matchText(notice.title, query));
 
 function highlight(text, query) {
   const start = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
@@ -100,8 +159,8 @@ function renderHomeNotices() {
     .slice(0, HOME_NOTICE_COUNT)
     .map((notice) => `
       <li><a href="${noticeUrl(notice)}" target="_blank" rel="noopener">
-        <span class="tag">${notice.category}</span>
-        <span class="notice-title">${escapeHtml(notice.title)}</span>
+        <span class="tag">${t(notice.category)}</span>
+        <span class="notice-title">${escapeHtml(t(notice.title))}</span>
         <time>${notice.date.slice(5)}</time>
       </a></li>`)
     .join('');
@@ -109,10 +168,10 @@ function renderHomeNotices() {
 
 const noticeRow = (notice, asPinned) => `
   <tr class="${asPinned ? 'is-pinned' : ''}">
-    <td class="col-no">${asPinned || !notice.no ? `${icon('pin')}<span class="sr-only">고정</span>` : notice.no}</td>
-    <td class="col-category"><span class="tag">${notice.category}</span></td>
+    <td class="col-no">${asPinned || !notice.no ? `${icon('pin')}<span class="sr-only">${t('고정')}</span>` : notice.no}</td>
+    <td class="col-category"><span class="tag">${t(notice.category)}</span></td>
     <td><a href="${noticeUrl(notice)}" target="_blank" rel="noopener">
-      <span class="mobile-category">${notice.category}</span>${highlight(notice.title, state.query)}
+      <span class="mobile-category">${t(notice.category)}</span>${highlight(t(notice.title), state.query)}
     </a></td>
     <td class="col-date">${notice.date}</td>
     <td class="col-views">${notice.views}</td>
@@ -139,12 +198,12 @@ function renderNoticeBoard() {
   $('#notice-reset').hidden = !filtered;
 
   const conditions = [
-    state.category !== ALL && `${state.category} 분류`,
-    state.query && `‘${state.query}’ 검색 결과`,
-  ].filter(Boolean).join(', ') || '최근 공지';
+    state.category !== ALL && t('{category} 분류', { category: t(state.category) }),
+    state.query && t('‘{query}’ 검색 결과', { query: state.query }),
+  ].filter(Boolean).join(', ') || t('최근 공지');
   $('#notice-count').innerHTML =
-    `${escapeHtml(conditions)} <strong>${list.length}</strong>건` +
-    (list.length ? ` · ${state.page} / ${pageCount}쪽` : '');
+    t('{conditions} <strong>{count}</strong>건', { conditions: escapeHtml(conditions), count: list.length }) +
+    (list.length ? ` · ${t('{page} / {total}쪽', { page: state.page, total: pageCount })}` : '');
 
   renderPagination(pageCount);
 }
@@ -153,11 +212,11 @@ function renderPagination(pageCount) {
   const nav = $('#notice-pages');
   nav.hidden = pageCount < 2;
   const pages = Array.from({ length: pageCount }, (_, i) => i + 1).map((page) =>
-    `<button type="button" data-page="${page}" aria-label="${page}쪽" ${page === state.page ? 'aria-current="page"' : ''}>${page}</button>`);
+    `<button type="button" data-page="${page}" aria-label="${t('{page}쪽', { page })}" ${page === state.page ? 'aria-current="page"' : ''}>${page}</button>`);
   nav.innerHTML = `
-    <button type="button" data-page="${state.page - 1}" aria-label="이전 쪽" ${state.page === 1 ? 'disabled' : ''}>${icon('left')}</button>
+    <button type="button" data-page="${state.page - 1}" aria-label="${t('이전 쪽')}" ${state.page === 1 ? 'disabled' : ''}>${icon('left')}</button>
     ${pages.join('')}
-    <button type="button" data-page="${state.page + 1}" aria-label="다음 쪽" ${state.page === pageCount ? 'disabled' : ''}>${icon('right')}</button>`;
+    <button type="button" data-page="${state.page + 1}" aria-label="${t('다음 쪽')}" ${state.page === pageCount ? 'disabled' : ''}>${icon('right')}</button>`;
 }
 
 function searchNotices(query, category = state.category) {
@@ -188,7 +247,8 @@ $('#notice-pages').addEventListener('click', (event) => {
 
 /* ---------- 교육과정 ---------- */
 
-const termName = (term) => `${Math.floor(term / 2) + 1}학년 ${(term % 2) + 1}학기`;
+const termName = (term) =>
+  t('{year}학년 {semester}학기', { year: Math.floor(term / 2) + 1, semester: (term % 2) + 1 });
 const courseKey = (course) => `${course.name}|${course.group}`;
 const isBundle = (group) => /\d$/.test(group); // '핵심 1'처럼 숫자로 끝나면 골라 듣는 묶음이에요.
 
@@ -199,9 +259,9 @@ function courseCard(course, selected) {
   const className = isSelected ? 'is-selected' : inBundle ? 'is-bundle' : '';
   return `
     <button type="button" class="course field-${course.field} ${className}" aria-pressed="${isSelected}" data-course="${escapeHtml(key)}">
-      <strong>${escapeHtml(course.name)}</strong>
-      <span>${course.group} · ${course.credits ? `${course.credits}학점` : '묶음 6학점'}</span>
-      <span class="course-field">${FIELDS[course.field].name}</span>
+      <strong>${escapeHtml(t(course.name))}</strong>
+      <span>${t(course.group)} · ${course.credits ? t('{credits}학점', course) : t('묶음 6학점')}</span>
+      <span class="course-field">${escapeHtml(t(FIELDS[course.field].name))}</span>
     </button>`;
 }
 
@@ -228,7 +288,7 @@ function renderCurriculum() {
       : courses.map((c) => courseCard(c, selected));
     return `
       <div class="term ${isNewYear ? 'is-new-year' : ''}">
-        <h3>${isNewYear ? `<strong>${year + 1}학년</strong> ` : ''}${(term % 2) + 1}학기</h3>
+        <h3>${isNewYear ? `<strong>${t('{year}학년', { year: year + 1 })}</strong> ` : ''}${t('{semester}학기', { semester: (term % 2) + 1 })}</h3>
         <div class="term-courses">${cards.join('')}</div>
       </div>`;
   });
@@ -236,8 +296,8 @@ function renderCurriculum() {
   const map = $('#curriculum-map');
   map.classList.toggle('is-single', !showAll);
   map.innerHTML =
-    `<div class="field-head" aria-hidden="true">${FIELDS.map((field, i) => `<span class="field-${i}">${field.name}</span>`).join('')}</div>` +
-    (rows.join('') || '<p class="empty">이 학년에는 해당 분야 과목이 없어요. 다른 분야를 골라 보세요.</p>');
+    `<div class="field-head" aria-hidden="true">${FIELDS.map((field, i) => `<span class="field-${i}">${escapeHtml(t(field.name))}</span>`).join('')}</div>` +
+    (rows.join('') || `<p class="empty">${t('이 학년에는 해당 분야 과목이 없어요. 다른 분야를 골라 보세요.')}</p>`);
   renderCourseInfo(selected);
 }
 
@@ -251,18 +311,18 @@ function renderCourseInfo(selected) {
   const bundle = isBundle(selected.group)
     ? [...new Set(COURSES
         .filter((course) => course.group === selected.group && course.name !== selected.name)
-        .map((course) => course.name))]
+        .map((course) => t(course.name)))]
     : [];
 
-  $('#course-name').textContent = selected.name;
+  $('#course-name').textContent = t(selected.name);
   $('#course-meta').textContent = [
     terms.join(', '),
-    FIELDS[selected.field].name,
-    selected.group,
-    selected.credits && `${selected.credits}학점`,
+    t(FIELDS[selected.field].name),
+    t(selected.group),
+    selected.credits && t('{credits}학점', selected),
   ].filter(Boolean).join(' · ');
   $('#course-bundle').textContent = bundle.length
-    ? `${selected.group} 묶음에 함께 있는 과목: ${bundle.join(', ')}`
+    ? t('{group} 묶음에 함께 있는 과목: {courses}', { group: t(selected.group), courses: bundle.join(', ') })
     : '';
 }
 
@@ -282,9 +342,9 @@ $('#course-close').addEventListener('click', () => {
 });
 $('#entry-year').addEventListener('change', (event) => {
   const year = event.target.value;
-  if (year === '2027학년도') return;
-  event.target.value = '2027학년도';
-  showToast(`${year} 교육과정은 아직 넣지 않았어요.`, 'https://cs.wsu.ac.kr/page/index.jsp?code=n_cs0105_2027');
+  if (year === '2027') return;
+  event.target.value = '2027';
+  showToast(t('{year}학년도 교육과정은 아직 넣지 않았어요.', { year }), 'https://cs.wsu.ac.kr/page/index.jsp?code=n_cs0105_2027');
 });
 
 /* ---------- 분류 버튼 ---------- */
@@ -342,24 +402,24 @@ function renderSuggestions() {
 
   const notices = NOTICES.filter((notice) => notice.no && matchNotice(notice, ALL, query));
   const courses = [...new Map(COURSES
-    .filter((course) => normalize(course.name).includes(normalize(query)))
+    .filter((course) => matchText(course.name, query))
     .map((course) => [courseKey(course), course])).values()];
 
   const courseList = courses.slice(0, 4).map((course) => `
     <li><a href="#curriculum" data-pick="${escapeHtml(courseKey(course))}">
-      <span class="notice-title">${highlight(course.name, query)}</span><small>${termName(course.term)}</small>
+      <span class="notice-title">${highlight(t(course.name), query)}</span><small>${termName(course.term)}</small>
     </a></li>`).join('');
   const noticeList = notices.slice(0, 5).map((notice) => `
     <li><a href="${noticeUrl(notice)}" target="_blank" rel="noopener">
-      <span class="notice-title">${highlight(notice.title, query)}</span><small>${notice.date}</small>
+      <span class="notice-title">${highlight(t(notice.title), query)}</span><small>${notice.date}</small>
     </a></li>`).join('');
 
   result.innerHTML = [
-    courseList && `<h3>과목</h3><ul>${courseList}</ul>`,
-    noticeList && `<h3>공지</h3><ul>${noticeList}</ul>`,
-    notices.length > 5 && `<button type="submit" class="text-button">공지 ${notices.length}건 모두 보기</button>`,
+    courseList && `<h3>${t('과목')}</h3><ul>${courseList}</ul>`,
+    noticeList && `<h3>${t('공지')}</h3><ul>${noticeList}</ul>`,
+    notices.length > 5 && `<button type="submit" class="text-button">${t('공지 {count}건 모두 보기', { count: notices.length })}</button>`,
   ].filter(Boolean).join('') ||
-    `<p>‘${escapeHtml(query)}’에 맞는 공지나 과목이 없어요. 다른 낱말로 찾아보세요.</p>`;
+    `<p>${t('‘{query}’에 맞는 공지나 과목이 없어요. 다른 낱말로 찾아보세요.', { query: escapeHtml(query) })}</p>`;
 }
 
 searchInput.addEventListener('input', renderSuggestions);
@@ -426,11 +486,12 @@ document.addEventListener('click', (event) => {
   const link = event.target.closest('[data-soon]');
   if (!link) return;
   event.preventDefault();
-  showToast(`${link.dataset.soon} 화면은 아직 만들지 않았어요.`, LEGACY_LINKS[link.dataset.soon]);
+  showToast(t('{name} 화면은 아직 만들지 않았어요.', { name: t(link.dataset.soon) }), LEGACY_LINKS[link.dataset.soon]);
 });
 
 /* ---------- 시작 ---------- */
 
+applyLanguage();
 renderHomeNotices();
 renderNoticeBoard();
 renderCurriculum();
