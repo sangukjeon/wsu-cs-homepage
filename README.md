@@ -12,7 +12,7 @@
 | 한국어 | https://sangukjeon.github.io/wsu-cs-homepage/ | `main` |
 | 영어 | https://sangukjeon.github.io/wsu-cs-homepage/?lang=en | `main` |
 
-`main`에 push하면 GitHub Pages가 1~2분 뒤 자동으로 배포해요.
+`main`에 push하면 GitHub Pages가 1–2분 뒤 자동으로 배포해요.
 
 ## 화면
 
@@ -89,8 +89,8 @@ python -m http.server 8000   # http://localhost:8000
 
 | 하고 싶은 것 | 고칠 곳 |
 |---|---|
-| 공지 추가 | `data.js`의 `NOTICES`. 번호 · 분류 · 제목 · 날짜 |
-| 과목 추가 | `data.js`의 `COURSES`. `term`은 학기(0~7), `field`는 분야(0~4) |
+| 공지 추가 | `data.js`의 `NOTICES`. 번호 · 원문 id · 분류 · 제목 · 날짜 · 조회수 |
+| 과목 추가 | `data.js`의 `COURSES`. `term`은 학기(0부터 7), `field`는 분야(0부터 4) |
 | 영어 추가 | `en.js`에 `'한국어 원문': 'English'` 한 줄 |
 | 색 · 크기 변경 | `style.css` 맨 위 토큰 |
 
@@ -98,7 +98,7 @@ python -m http.server 8000   # http://localhost:8000
 
 | 항목 | 결과 |
 |---|---|
-| 화면 폭 320 ~ 1920px | 옆으로 넘치는 곳 없음 (한국어 · 영어) |
+| 화면 폭 320–1920px | 옆으로 넘치는 곳 없음 (한국어 · 영어) |
 | [axe-core](https://github.com/dequelabs/axe-core) 접근성 자동 검사 | 위반 0건 (한국어 · 영어, 세 화면) |
 | 사진 위 글자 대비 | 자동으로 판정되지 않아 눈으로 확인 |
 | 실제 휴대폰 · 스크린리더 | 아직 확인하지 않음 |
@@ -113,3 +113,7 @@ python -m http.server 8000   # http://localhost:8000
 ## 권리
 
 사진과 로고의 권리는 우송대학교에, 학생 작품의 권리는 만든 학생에게 있어요. 이 저장소에서 가져가 쓰지 말아 주세요.
+
+## 만든 사람
+
+전상욱 · [GitHub](https://github.com/sangukjeon) · [포트폴리오](https://sangukjeon.github.io)
